@@ -1,0 +1,6 @@
+name = "loreal-chatbot-worker"
+main = "RESOURCE_cloudflare-worker.js"
+compatibility_date = "2026-04-02"
+
+[vars]
+# Set non-secret environment variables here if needed.

@@ -9,6 +9,10 @@ L’Oréal is exploring the power of AI, and your job is to showcase what's poss
 
 ## ☁️ Cloudflare Note
 
-When deploying through Cloudflare, make sure your API request body (in `script.js`) includes a `messages` array and handle the response by extracting `data.choices[0].message.content`.
+When deploying through Cloudflare:
+
+1. In `script.js`, set `WORKER_URL` to your deployed Worker URL.
+2. Send a `messages` array in the request body.
+3. Read the assistant response from `data.choices[0].message.content`.
 
 Enjoy building your L’Oréal beauty assistant! 💄

@@ -3,6 +3,11 @@ const chatForm = document.getElementById("chatForm");
 const userInput = document.getElementById("userInput");
 const chatWindow = document.getElementById("chatWindow");
 const sendBtn = document.getElementById("sendBtn");
+const latestQuestion = document.getElementById("latestQuestion");
+
+// Cloudflare Worker endpoint that proxies requests to OpenAI.
+// Replace this with your deployed worker URL.
+const WORKER_URL = "https://delicate-disk-bae6.wrigh4zx.workers.dev";
 
 // System prompt: keeps the assistant focused on L'Oreal topics only.
 const SYSTEM_PROMPT = `You are L'Oreal Beauty Advisor, a helpful assistant focused only on L'Oreal products, beauty routines, and recommendations.
@@ -15,6 +20,45 @@ Keep responses concise, friendly, and structured with simple steps when useful.`
 
 // Store conversation history so responses can stay in context.
 const conversationHistory = [{ role: "system", content: SYSTEM_PROMPT }];
+const USER_MEMORY_STORAGE_KEY = "loreal_chatbot_user_memory";
+
+// Simple memory object for multi-turn conversations.
+const userMemory = {
+  name: "",
+  recentQuestions: [],
+};
+
+/* Load memory from localStorage so it survives page refresh */
+function loadUserMemory() {
+  try {
+    const savedMemory = localStorage.getItem(USER_MEMORY_STORAGE_KEY);
+    if (!savedMemory) {
+      return;
+    }
+
+    const parsedMemory = JSON.parse(savedMemory);
+    if (typeof parsedMemory?.name === "string") {
+      userMemory.name = parsedMemory.name;
+    }
+
+    if (Array.isArray(parsedMemory?.recentQuestions)) {
+      userMemory.recentQuestions = parsedMemory.recentQuestions
+        .filter((item) => typeof item === "string")
+        .slice(-5);
+    }
+  } catch (error) {
+    // Ignore storage errors and continue with empty memory.
+  }
+}
+
+/* Save memory to localStorage after each user update */
+function saveUserMemory() {
+  try {
+    localStorage.setItem(USER_MEMORY_STORAGE_KEY, JSON.stringify(userMemory));
+  } catch (error) {
+    // Ignore storage errors so chat still works.
+  }
+}
 
 // Keywords to detect whether the question is about L'Oreal beauty topics.
 const ALLOWED_TOPICS = [
@@ -48,6 +92,84 @@ function isAllowedBeautyTopic(message) {
   return ALLOWED_TOPICS.some((keyword) => lowerMessage.includes(keyword));
 }
 
+/* Returns true for short in-context follow-up replies in a beauty conversation */
+function isLikelyFollowUpReply(message) {
+  const lowerMessage = message.toLowerCase().trim();
+
+  const followUpPatterns = [
+    /^(yes|yeah|yep|no|nope|ok|okay|sure|thanks|thank you)[!. ]*$/i,
+    /^(can you|could you|what about|which one|how often|why|how|and|also)\b/i,
+    /\b(that|this|it|those|these|same one)\b/i,
+  ];
+
+  return followUpPatterns.some((pattern) => pattern.test(lowerMessage));
+}
+
+/* Returns true once user has already asked at least one beauty-related question */
+function hasBeautyConversationContext() {
+  return userMemory.recentQuestions.some((question) =>
+    isAllowedBeautyTopic(question),
+  );
+}
+
+/* Detect if the user is introducing their name */
+function getNameFromMessage(message) {
+  const trimmed = message.trim();
+
+  const patterns = [
+    /^my name is\s+(.+)$/i,
+    /^i am\s+(.+)$/i,
+    /^i'm\s+(.+)$/i,
+    /^im\s+(.+)$/i,
+  ];
+
+  for (const pattern of patterns) {
+    const match = trimmed.match(pattern);
+    if (match?.[1]) {
+      // Keep the user's original capitalization and allow any name length.
+      const rawName = match[1].trim();
+      const cleanedName = rawName
+        .replace(/^[^a-zA-Z]+|[^a-zA-Z]+$/g, "")
+        .trim();
+      return cleanedName;
+    }
+  }
+
+  return "";
+}
+
+/* Save user memory details from the latest message */
+function updateUserMemory(userMessage) {
+  const detectedName = getNameFromMessage(userMessage);
+  if (detectedName) {
+    userMemory.name = detectedName;
+  }
+
+  // Keep a short list of recent questions for better follow-up answers.
+  userMemory.recentQuestions.push(userMessage);
+  if (userMemory.recentQuestions.length > 5) {
+    userMemory.recentQuestions.shift();
+  }
+
+  saveUserMemory();
+}
+
+/* Build an extra system message so the model can use remembered details */
+function buildMemoryContextMessage() {
+  const nameLine = userMemory.name
+    ? `User name: ${userMemory.name}.`
+    : "User name: unknown.";
+
+  const questionsLine = userMemory.recentQuestions.length
+    ? `Recent user questions: ${userMemory.recentQuestions.join(" | ")}`
+    : "Recent user questions: none yet.";
+
+  return {
+    role: "system",
+    content: `Conversation memory:\n${nameLine}\n${questionsLine}`,
+  };
+}
+
 /* Add one message block to the chat window */
 function addMessage(role, text) {
   const msg = document.createElement("div");
@@ -66,7 +188,21 @@ function setLoadingState(isLoading) {
   sendBtn.disabled = isLoading;
 }
 
+/* Restore the latest question label after refresh */
+function restoreLatestQuestion() {
+  if (!latestQuestion) {
+    return;
+  }
+
+  const lastQuestion = userMemory.recentQuestions.at(-1);
+  latestQuestion.textContent = lastQuestion
+    ? `Latest Question: ${lastQuestion}`
+    : "Latest Question: None yet";
+}
+
 // Set initial message
+loadUserMemory();
+restoreLatestQuestion();
 chatWindow.innerHTML = "";
 addMessage("ai", "Hello! Ask me about L'Oreal products and beauty routines.");
 
@@ -80,9 +216,21 @@ chatForm.addEventListener("submit", async (e) => {
   }
 
   addMessage("user", userMessage);
+  latestQuestion.textContent = `Latest Question: ${userMessage}`;
   userInput.value = "";
 
-  if (!isAllowedBeautyTopic(userMessage)) {
+  updateUserMemory(userMessage);
+
+  const isNameMessage = Boolean(getNameFromMessage(userMessage));
+  const hasExistingBeautyContext = hasBeautyConversationContext();
+
+  // After a beauty conversation starts, allow replies by default so natural
+  // multi-turn messages do not get blocked by a strict keyword gate.
+  if (
+    !isAllowedBeautyTopic(userMessage) &&
+    !isNameMessage &&
+    !hasExistingBeautyContext
+  ) {
     addMessage(
       "ai",
       "I can only help with L'Oreal products, beauty routines, and recommendations. Please ask a beauty-related question.",
@@ -99,20 +247,24 @@ chatForm.addEventListener("submit", async (e) => {
 
   const loadingMessage = chatWindow.lastElementChild;
 
-  // When using Cloudflare, you'll need to POST a `messages` array in the body,
-  // and handle the response using: data.choices[0].message.content
+  // Send the conversation to Cloudflare Worker.
+  // The worker securely adds OPENAI_API_KEY server-side.
 
   try {
-    const response = await fetch("https://api.openai.com/v1/chat/completions", {
+    const memoryContextMessage = buildMemoryContextMessage();
+    const messagesForRequest = [
+      conversationHistory[0],
+      memoryContextMessage,
+      ...conversationHistory.slice(1),
+    ];
+
+    const response = await fetch(WORKER_URL, {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
-        Authorization: `Bearer ${OPENAI_API_KEY}`,
       },
       body: JSON.stringify({
-        model: "gpt-4o",
-        messages: conversationHistory,
-        temperature: 0.6,
+        messages: messagesForRequest,
       }),
     });
 
