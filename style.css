@@ -5,44 +5,85 @@
   padding: 0;
 }
 
+:root {
+  --brand-black: #0f0f0f;
+  --brand-gold: #af8b3f;
+  --brand-gold-soft: #d8c28f;
+  --brand-ivory: #f8f5ef;
+  --brand-white: #ffffff;
+  --text-main: #1d1d1d;
+  --text-muted: #595959;
+}
+
 /* —— body + fonts —— */
 body {
   font-family: "Montserrat", Arial, Helvetica, sans-serif;
-  color: #333;
+  color: var(--text-main);
   display: flex;
   justify-content: center;
+  min-height: 100vh;
+  background:
+    radial-gradient(
+      circle at 15% 10%,
+      rgba(175, 139, 63, 0.18) 0%,
+      transparent 42%
+    ),
+    linear-gradient(140deg, #f2eee6 0%, #fcfbf8 45%, #f4eee2 100%);
 }
 
 .page-wrapper {
   width: 90%;
   max-width: 900px;
+  padding-bottom: 24px;
 }
 
 /* header */
 .site-header {
   text-align: center;
-  padding-top: 50px;
+  padding-top: 44px;
+}
+
+.brand-logo {
+  width: min(460px, 86%);
+  display: block;
+  margin: 0 auto 20px;
 }
 
 .site-title {
-  font-size: 22px;
-  font-weight: 500;
-  margin-bottom: 10px;
+  font-family: "Cormorant Garamond", serif;
+  font-size: clamp(2rem, 3.2vw, 2.7rem);
+  font-weight: 600;
+  letter-spacing: 0.03em;
+  margin-bottom: 8px;
+  color: var(--brand-black);
+}
+
+.site-subtitle {
+  font-size: 0.96rem;
+  color: var(--text-muted);
+  max-width: 56ch;
+  margin: 0 auto;
 }
 
 /* chat window */
 .chatbox {
   margin: 40px 0;
+  background: rgba(255, 255, 255, 0.92);
+  border: 1px solid rgba(15, 15, 15, 0.12);
+  border-radius: 16px;
+  box-shadow: 0 18px 30px rgba(0, 0, 0, 0.08);
+  padding: 22px;
 }
 
 .chat-window {
   height: 360px;
-  border: 1px solid #000;
+  border: 1px solid rgba(15, 15, 15, 0.2);
+  border-radius: 10px;
   padding: 20px;
-  font-size: 18px;
+  font-size: 1.02rem;
   line-height: 1.5;
   overflow-y: auto;
-  background: #fafafa;
+  background: var(--brand-ivory);
   white-space: pre-line;
 }
 
@@ -53,11 +94,12 @@ body {
 }
 
 .msg.user {
-  color: #000;
+  color: var(--brand-black);
+  font-weight: 500;
 }
 
 .msg.ai {
-  color: #666666;
+  color: var(--text-muted);
 }
 
 /* input row */
@@ -70,28 +112,33 @@ body {
 .chat-form input {
   flex: 1;
   padding: 12px;
-  border: 1px solid #ccc;
-  font-size: 18px;
+  border: 1px solid rgba(15, 15, 15, 0.25);
+  border-radius: 8px;
+  font-size: 1rem;
+  background: var(--brand-white);
 }
 
 .chat-form input:focus {
-  outline: 2px solid #000;
+  outline: 2px solid var(--brand-gold);
   outline-offset: 2px;
 }
 
 .chat-form button {
-  font-size: 18px;
-  background: #000;
-  color: #fff;
+  font-size: 1rem;
+  background: var(--brand-black);
+  color: var(--brand-white);
   border: none;
   padding: 12px;
   width: 48px;
   height: 48px;
+  border-radius: 8px;
   display: flex;
   align-items: center;
   justify-content: center;
   cursor: pointer;
-  transition: background 0.3s;
+  transition:
+    background 0.25s ease,
+    transform 0.25s ease;
 }
 
 .chat-form button .material-icons {
@@ -99,11 +146,12 @@ body {
 }
 
 .chat-form button:hover {
-  background: #666666;
+  background: var(--brand-gold);
+  transform: translateY(-1px);
 }
 
 .chat-form button:focus {
-  outline: 2px solid #000;
+  outline: 2px solid var(--brand-gold);
   outline-offset: 2px;
 }
 
@@ -122,10 +170,42 @@ body {
 
 /* footer */
 .site-footer {
-  margin: 60px 0 40px;
+  margin: 20px 0 40px;
   text-align: center;
   font-size: 14px;
-  color: #666;
+  color: var(--text-muted);
+}
+
+.type-note {
+  background: linear-gradient(
+    125deg,
+    rgba(15, 15, 15, 0.94),
+    rgba(31, 31, 31, 0.96)
+  );
+  color: var(--brand-white);
+  border-top: 3px solid var(--brand-gold);
+  border-radius: 12px;
+  padding: 18px 16px;
+  margin-bottom: 20px;
+}
+
+.type-note h2 {
+  font-family: "Cormorant Garamond", serif;
+  font-size: 1.6rem;
+  margin-bottom: 6px;
+  font-weight: 600;
+}
+
+.type-note p {
+  max-width: 62ch;
+  margin: 0 auto 8px;
+  color: rgba(255, 255, 255, 0.9);
+}
+
+.type-note a {
+  color: var(--brand-gold-soft);
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }
 
 .site-footer nav {
@@ -134,10 +214,30 @@ body {
 
 .site-footer a {
   margin: 0 8px;
-  color: #000;
+  color: var(--brand-black);
   text-decoration: none;
 }
 
 .site-footer a:hover {
-  color: #666666;
+  color: var(--brand-gold);
+}
+
+@media (max-width: 700px) {
+  .site-header {
+    padding-top: 26px;
+  }
+
+  .chatbox {
+    padding: 14px;
+    margin: 28px 0;
+  }
+
+  .chat-window {
+    height: 320px;
+    padding: 14px;
+  }
+
+  .chat-form {
+    gap: 8px;
+  }
 }
