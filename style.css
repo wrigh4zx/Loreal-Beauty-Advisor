@@ -149,6 +149,23 @@ main {
   border-bottom-left-radius: 4px;
 }
 
+.msg.typing::after {
+  content: "";
+  display: inline-block;
+  width: 0.6ch;
+  height: 1em;
+  margin-left: 3px;
+  border-right: 2px solid currentColor;
+  vertical-align: -0.12em;
+  animation: blink-caret 0.8s steps(1) infinite;
+}
+
+@keyframes blink-caret {
+  50% {
+    opacity: 0;
+  }
+}
+
 /* input row */
 .chat-form {
   display: flex;

@@ -182,6 +182,35 @@ function addMessage(role, text) {
   chatWindow.scrollTop = chatWindow.scrollHeight;
 }
 
+/* Wait for the requested number of milliseconds */
+function wait(ms) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+/* Type the assistant response into the existing message bubble */
+async function typeOutMessage(messageElement, text) {
+  messageElement.classList.add("typing");
+  messageElement.textContent = "Advisor: ";
+
+  for (const character of text) {
+    messageElement.textContent += character;
+    chatWindow.scrollTop = chatWindow.scrollHeight;
+
+    let delay = 18;
+    if (character === " ") {
+      delay = 10;
+    } else if (/[,.!?]/.test(character)) {
+      delay = 120;
+    } else if (/[:;\n]/.test(character)) {
+      delay = 70;
+    }
+
+    await wait(delay);
+  }
+
+  messageElement.classList.remove("typing");
+}
+
 /* Toggle input/button state while waiting for an API response */
 function setLoadingState(isLoading) {
   userInput.disabled = isLoading;
@@ -280,7 +309,9 @@ chatForm.addEventListener("submit", async (e) => {
 
     // Save assistant reply so future answers include this context.
     conversationHistory.push({ role: "assistant", content: finalMessage });
-    loadingMessage.textContent = `Advisor: ${finalMessage}`;
+
+    // Reveal the finished answer as if it is being typed out.
+    await typeOutMessage(loadingMessage, finalMessage);
   } catch (error) {
     loadingMessage.textContent = `Advisor: Sorry, there was an error. ${error.message}`;
   } finally {
