@@ -114,28 +114,48 @@ function hasBeautyConversationContext() {
 
 /* Detect if the user is introducing their name */
 function getNameFromMessage(message) {
-  const trimmed = message.trim();
+  const lowered = message.toLowerCase();
 
-  const patterns = [
-    /^my name is\s+(.+)$/i,
-    /^i am\s+(.+)$/i,
-    /^i'm\s+(.+)$/i,
-    /^im\s+(.+)$/i,
-  ];
+  const triggerPatterns = ["my name is", "i am", "i'm", "im"];
 
-  for (const pattern of patterns) {
-    const match = trimmed.match(pattern);
-    if (match?.[1]) {
-      // Keep the user's original capitalization and allow any name length.
-      const rawName = match[1].trim();
-      const cleanedName = rawName
-        .replace(/^[^a-zA-Z]+|[^a-zA-Z]+$/g, "")
-        .trim();
-      return cleanedName;
-    }
+  const index = triggerPatterns
+    .map((pattern) => lowered.indexOf(pattern))
+    .filter((position) => position >= 0)
+    .sort((a, b) => a - b)[0];
+
+  if (index === undefined) {
+    return "";
   }
 
-  return "";
+  const afterTrigger = message.slice(index);
+  const extracted = afterTrigger.match(
+    /(?:my name is|i am|i'm|im)\s+([a-zA-Z][a-zA-Z'\-]*(?:\s+[a-zA-Z][a-zA-Z'\-]*)?)/i,
+  );
+
+  if (!extracted?.[1]) {
+    return "";
+  }
+
+  const cleanedName = extracted[1]
+    .replace(/^[^a-zA-Z]+|[^a-zA-Z'\-\s]+$/g, "")
+    .trim();
+
+  const blockedStarts = [
+    "looking",
+    "trying",
+    "searching",
+    "using",
+    "interested",
+    "from",
+    "having",
+  ];
+
+  const firstWord = cleanedName.split(" ")[0]?.toLowerCase();
+  if (!cleanedName || blockedStarts.includes(firstWord)) {
+    return "";
+  }
+
+  return cleanedName;
 }
 
 /* Save user memory details from the latest message */
@@ -180,6 +200,14 @@ function addMessage(role, text) {
 
   chatWindow.appendChild(msg);
   chatWindow.scrollTop = chatWindow.scrollHeight;
+}
+
+/* Show a Thinking... bubble first, then type the final message */
+async function addAiMessageWithThinking(text) {
+  addMessage("ai", "Thinking...");
+  const aiMessageElement = chatWindow.lastElementChild;
+  await wait(350);
+  await typeOutMessage(aiMessageElement, text);
 }
 
 /* Wait for the requested number of milliseconds */
@@ -233,7 +261,11 @@ function restoreLatestQuestion() {
 loadUserMemory();
 restoreLatestQuestion();
 chatWindow.innerHTML = "";
-addMessage("ai", "Hello! Ask me about L'Oreal products and beauty routines.");
+
+// Type the first assistant message so UI behavior is consistent.
+addAiMessageWithThinking(
+  "Hello! Ask me about L'Oreal products and beauty routines.",
+);
 
 /* Handle form submit */
 chatForm.addEventListener("submit", async (e) => {
@@ -260,8 +292,7 @@ chatForm.addEventListener("submit", async (e) => {
     !isNameMessage &&
     !hasExistingBeautyContext
   ) {
-    addMessage(
-      "ai",
+    await addAiMessageWithThinking(
       "I can only help with L'Oreal products, beauty routines, and recommendations. Please ask a beauty-related question.",
     );
     userInput.focus();
@@ -270,11 +301,6 @@ chatForm.addEventListener("submit", async (e) => {
 
   conversationHistory.push({ role: "user", content: userMessage });
   setLoadingState(true);
-
-  // Temporary loading message while waiting for API response.
-  addMessage("ai", "Thinking...");
-
-  const loadingMessage = chatWindow.lastElementChild;
 
   // Send the conversation to Cloudflare Worker.
   // The worker securely adds OPENAI_API_KEY server-side.
@@ -311,9 +337,11 @@ chatForm.addEventListener("submit", async (e) => {
     conversationHistory.push({ role: "assistant", content: finalMessage });
 
     // Reveal the finished answer as if it is being typed out.
-    await typeOutMessage(loadingMessage, finalMessage);
+    await addAiMessageWithThinking(finalMessage);
   } catch (error) {
-    loadingMessage.textContent = `Advisor: Sorry, there was an error. ${error.message}`;
+    await addAiMessageWithThinking(
+      `Sorry, there was an error. ${error.message}`,
+    );
   } finally {
     setLoadingState(false);
     userInput.focus();
