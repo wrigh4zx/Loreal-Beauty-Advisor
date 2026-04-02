@@ -276,6 +276,15 @@ main {
   color: var(--brand-gold);
 }
 
+.type-note .monotype-link,
+.type-note .monotype-link:hover,
+.type-note .monotype-link:focus,
+.type-note .monotype-link:active {
+  color: var(--brand-gold);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
 @media (max-width: 700px) {
   .page-wrapper {
     width: 96vw;
